@@ -64,16 +64,23 @@ class ElementHelper {
 
       finder = find.descendant(of: parent.by, matching: by);
     }
-    final FinderResult<Element> elements = finder.evaluate();
     if (evaluatePresence) {
-      await waitForElementExist(FlutterElement.fromBy(finder),
-          timeout: Duration(
-              milliseconds: FlutterDriver.instance.settings
-                  .getSetting(FlutterSettings.flutterElementWaitTimeout)));
-
-      if (elements.isEmpty) {
-        throw ElementNotFoundException("Unable to locate element");
+      final Duration timeout = Duration(
+          milliseconds: FlutterDriver.instance.settings
+              .getSetting(FlutterSettings.flutterElementWaitTimeout));
+      // Answer "no such element", which clients retry until their own timeout, instead of a 500 "unknown error".
+      try {
+        await waitForElementExist(FlutterElement.fromBy(finder),
+            timeout: timeout);
+      } on Exception catch (e) {
+        throw ElementNotFoundException("Unable to locate element: $e");
       }
+    }
+
+    // Evaluate after waiting, so an element that appeared during the wait is included.
+    final FinderResult<Element> elements = finder.evaluate();
+    if (evaluatePresence && elements.isEmpty) {
+      throw ElementNotFoundException("Unable to locate element");
     }
 
     List<Finder> elementList = [];
