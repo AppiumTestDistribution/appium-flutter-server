@@ -26,6 +26,11 @@ class ElementHelper {
   static Future<Finder> findElement(Finder by, {String? contextId}) async {
     List<Finder> elementList =
         await findElements(by, contextId: contextId, evaluatePresence: true);
+    // Every match can be filtered out as not on screen. Answer "no such element", which clients retry, instead of
+    // failing on elementList.first with "Bad state: No element".
+    if (elementList.isEmpty) {
+      throw ElementNotFoundException("Unable to locate element");
+    }
     final Finder? hitTestableElement =
         getFirstHitTestableElementIfPresent(elementList);
     if (hitTestableElement != null) {
