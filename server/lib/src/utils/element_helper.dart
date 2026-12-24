@@ -453,9 +453,10 @@ class ElementHelper {
 
   static Future<void> waitForElementVisible(FlutterElement element,
       {required Duration timeout}) async {
+    // On screen is enough: a widget covered by another one (e.g. a bottom bar) is visible but not hit-testable.
     await waitFor(() async {
       try {
-        return element.by.hitTestable().evaluate().isNotEmpty;
+        return element.by.evaluate().any(isVisibleOnAppScreen);
       } catch (e) {
         return false;
       }
