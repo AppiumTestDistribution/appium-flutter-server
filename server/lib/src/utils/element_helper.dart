@@ -532,6 +532,7 @@ class ElementHelper {
     int? maxScrolls,
     Duration? settleBetweenScrollsTimeout,
     Duration? dragDuration,
+    double? alignment,
   }) async {
     delta ??= FlutterDriver.instance.settings
         .getSetting(FlutterSettings.flutterScrollDelta);
@@ -591,6 +592,14 @@ class ElementHelper {
       if (iterationsLeft <= 0) {
         throw FlutterAutomationException("Wait timeout");
       }
+
+      // Move the found element inside its scroll view (0.0 = top, 1.0 = bottom), so that it does not stay at
+      // the edge, under a bottom navigation bar. Centered by default: the Appium driver drops unknown arguments.
+      await Scrollable.ensureVisible(
+        elementToFind.hitTestable().evaluate().first,
+        alignment: alignment ?? 0.5,
+      );
+      await pumpAndTrySettle(timeout: settleBetweenScrollsTimeout!);
 
       return elementToFind;
     });
