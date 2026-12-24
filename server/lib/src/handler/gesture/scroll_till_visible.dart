@@ -36,7 +36,8 @@ class ScrollTillVisibleHandler extends RequestHandler {
         dragDuration: dragDuration,
         maxScrolls: model.maxScrolls,
         scrollView: model.scrollView,
-        delta: model.delta);
+        delta: model.delta,
+        alignment: model.alignment);
     FlutterElement element = await session.elementsCache.add(by);
     return AppiumResponse(sessionId, ElementModel.fromElement(element.id));
   }
