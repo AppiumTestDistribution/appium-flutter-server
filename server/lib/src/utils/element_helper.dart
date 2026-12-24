@@ -85,8 +85,13 @@ class ElementHelper {
       return true;
     }
     final WidgetTester tester = _getTester();
-    final widgetRect =
-        tester.getRect(find.byElementPredicate((e) => e == finderElement));
+    // Finders such as "type" and "key" also match offstage widgets (e.g. on the route below). The finder here
+    // skips them, so getRect() would throw and fail the whole lookup: an offstage widget is not on screen.
+    final target = find.byElementPredicate((e) => e == finderElement);
+    if (target.evaluate().isEmpty) {
+      return false;
+    }
+    final widgetRect = tester.getRect(target);
 
     final allWidgets = tester.allWidgets.toList();
 
