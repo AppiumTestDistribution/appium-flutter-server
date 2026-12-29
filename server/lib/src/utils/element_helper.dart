@@ -26,6 +26,11 @@ class ElementHelper {
   static Future<Finder> findElement(Finder by, {String? contextId}) async {
     List<Finder> elementList =
         await findElements(by, contextId: contextId, evaluatePresence: true);
+    // Every match can be filtered out as not on screen. Answer "no such element", which clients retry, instead of
+    // failing on elementList.first with "Bad state: No element".
+    if (elementList.isEmpty) {
+      throw ElementNotFoundException("Unable to locate element");
+    }
     final Finder? hitTestableElement =
         getFirstHitTestableElementIfPresent(elementList);
     if (hitTestableElement != null) {
@@ -59,16 +64,23 @@ class ElementHelper {
 
       finder = find.descendant(of: parent.by, matching: by);
     }
-    final FinderResult<Element> elements = finder.evaluate();
     if (evaluatePresence) {
-      await waitForElementExist(FlutterElement.fromBy(finder),
-          timeout: Duration(
-              milliseconds: FlutterDriver.instance.settings
-                  .getSetting(FlutterSettings.flutterElementWaitTimeout)));
-
-      if (elements.isEmpty) {
-        throw ElementNotFoundException("Unable to locate element");
+      final Duration timeout = Duration(
+          milliseconds: FlutterDriver.instance.settings
+              .getSetting(FlutterSettings.flutterElementWaitTimeout));
+      // Answer "no such element", which clients retry until their own timeout, instead of a 500 "unknown error".
+      try {
+        await waitForElementExist(FlutterElement.fromBy(finder),
+            timeout: timeout);
+      } on Exception catch (e) {
+        throw ElementNotFoundException("Unable to locate element: $e");
       }
+    }
+
+    // Evaluate after waiting, so an element that appeared during the wait is included.
+    final FinderResult<Element> elements = finder.evaluate();
+    if (evaluatePresence && elements.isEmpty) {
+      throw ElementNotFoundException("Unable to locate element");
     }
 
     List<Finder> elementList = [];
@@ -85,8 +97,13 @@ class ElementHelper {
       return true;
     }
     final WidgetTester tester = _getTester();
-    final widgetRect =
-        tester.getRect(find.byElementPredicate((e) => e == finderElement));
+    // Finders such as "type" and "key" also match offstage widgets (e.g. on the route below). The finder here
+    // skips them, so getRect() would throw and fail the whole lookup: an offstage widget is not on screen.
+    final target = find.byElementPredicate((e) => e == finderElement);
+    if (target.evaluate().isEmpty) {
+      return false;
+    }
+    final widgetRect = tester.getRect(target);
 
     final allWidgets = tester.allWidgets.toList();
 
@@ -436,9 +453,10 @@ class ElementHelper {
 
   static Future<void> waitForElementVisible(FlutterElement element,
       {required Duration timeout}) async {
+    // On screen is enough: a widget covered by another one (e.g. a bottom bar) is visible but not hit-testable.
     await waitFor(() async {
       try {
-        return element.by.hitTestable().evaluate().isNotEmpty;
+        return element.by.evaluate().any(isVisibleOnAppScreen);
       } catch (e) {
         return false;
       }
@@ -532,6 +550,7 @@ class ElementHelper {
     int? maxScrolls,
     Duration? settleBetweenScrollsTimeout,
     Duration? dragDuration,
+    double? alignment,
   }) async {
     delta ??= FlutterDriver.instance.settings
         .getSetting(FlutterSettings.flutterScrollDelta);
@@ -591,6 +610,14 @@ class ElementHelper {
       if (iterationsLeft <= 0) {
         throw FlutterAutomationException("Wait timeout");
       }
+
+      // Move the found element inside its scroll view (0.0 = top, 1.0 = bottom), so that it does not stay at
+      // the edge, under a bottom navigation bar. Centered by default: the Appium driver drops unknown arguments.
+      await Scrollable.ensureVisible(
+        elementToFind.hitTestable().evaluate().first,
+        alignment: alignment ?? 0.5,
+      );
+      await pumpAndTrySettle(timeout: settleBetweenScrollsTimeout!);
 
       return elementToFind;
     });

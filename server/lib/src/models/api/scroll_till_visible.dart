@@ -17,6 +17,7 @@ class ScrollTillVisibleModel {
   int? maxScrolls;
   int? settleBetweenScrollsTimeout;
   int? dragDuration;
+  double? alignment;
 
   ScrollTillVisibleModel(
       {required this.finder,
@@ -24,7 +25,8 @@ class ScrollTillVisibleModel {
       this.delta,
       this.scrollDirection,
       this.settleBetweenScrollsTimeout,
-      this.dragDuration});
+      this.dragDuration,
+      this.alignment});
 
   factory ScrollTillVisibleModel.fromJson(Map<String, dynamic> json) =>
       ScrollTillVisibleModel(
@@ -40,6 +42,7 @@ class ScrollTillVisibleModel {
         settleBetweenScrollsTimeout:
             (json['settleBetweenScrollsTimeout'] as num?)?.toInt(),
         dragDuration: (json['dragDuration'] as num?)?.toInt(),
+        alignment: (json['alignment'] as num?)?.toDouble(),
       )..maxScrolls = (json['maxScrolls'] as num?)?.toInt();
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -50,5 +53,6 @@ class ScrollTillVisibleModel {
         'maxScrolls': maxScrolls,
         'settleBetweenScrollsTimeout': settleBetweenScrollsTimeout,
         'dragDuration': dragDuration,
+        'alignment': alignment,
       };
 }
